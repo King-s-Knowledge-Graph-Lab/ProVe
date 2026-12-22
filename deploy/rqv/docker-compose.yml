@@ -17,6 +17,11 @@ services:
     network_mode: host
     restart: unless-stopped
     env_file: api.env
+    # config.yaml points prove_shared at mongodb://host.docker.internal:27017/.
+    # With host networking that name must resolve to the host's own loopback,
+    # where mongod listens.
+    extra_hosts:
+      - "host.docker.internal:127.0.0.1"
     # One process with threads, like the old mod_wsgi daemon: QueueManager keeps
     # a semaphore and request tracker in process memory, so several gunicorn
     # worker processes would each see a different queue state.
@@ -34,6 +39,11 @@ services:
     network_mode: host
     restart: unless-stopped
     env_file: processing.env
+    # config.yaml points prove_shared at mongodb://host.docker.internal:27017/.
+    # With host networking that name must resolve to the host's own loopback,
+    # where mongod listens.
+    extra_hosts:
+      - "host.docker.internal:127.0.0.1"
     depends_on: [api]
     deploy:
       resources:
