@@ -17,6 +17,8 @@ services:
     network_mode: host
     restart: unless-stopped
     env_file: api.env
+    environment:
+      PROVE_DASHBOARD_INFO: /data/dashboard/info.json
     # config.yaml points prove_shared at mongodb://host.docker.internal:27017/.
     # With host networking that name must resolve to the host's own loopback,
     # where mongod listens.
@@ -32,6 +34,9 @@ services:
       # Legacy SQLite results DB (config.yaml: result_db_for_API); read-only.
       - ${PROVE_RESULT_DB:-/home/ubuntu/mntdisk/reference_checked.db}:/data/reference_checked.db:ro
       - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/logs/api:/app/prove-api/logs
+      # info.json, the data of the dashboard at /api/dashboard/. The API
+      # regenerates it hourly; kept outside the container so it survives restarts.
+      - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/dashboard:/data/dashboard
 
   processing:
     build:

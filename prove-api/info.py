@@ -1,6 +1,11 @@
 # @repo: api
-# @description: Offline script that aggregates API usage statistics from MongoDB and writes info.json. Reads go through the DataStore returned by get_database() — no raw pymongo here.
+# @description: Aggregates API usage statistics from MongoDB into info.json, the data of the dashboard at /api/dashboard/ (prove-api refreshes it hourly; also runnable as a script). Reads go through the DataStore returned by get_database() — no raw pymongo here.
+import json
+import os
+import sys
 from collections import defaultdict
+from pathlib import Path
+
 from tqdm import tqdm
 import numpy as np
 
@@ -12,34 +17,32 @@ INTERNAL_UAS = ("ProVe-HealthCheck", "ProVe-processing")
 
 
 # ---------------------------------------------------------------------------
-# Script entry point
+# Entry points
 # ---------------------------------------------------------------------------
-# This module is only ever executed directly (`python info.py`) for offline
-# reporting. Nothing imports it at runtime. We keep the top-level lean and
-# push all work into `main()` so future callers (e.g. a scheduled job) can
-# invoke it programmatically.
+# prove-api calls write_info() hourly (dashboard_mount.py) to keep the
+# dashboard current; `python info.py` writes ./info.json once.
 # ---------------------------------------------------------------------------
-def main() -> None:
-    """
-    Aggregate request-usage data from MongoDB and dump it to `info.json`.
-
-    Reads prod usage records first, then enriches them with a second pass
-    against the dev/analysis mirror (`tmp_service_usage`). Both reads go
-    through the shared handler — this script no longer opens its own Mongo
-    connection.
-    """
+def build_info() -> dict:
+    """Aggregate the production usage records into info.json's shape."""
     db = get_database()
-
     # Prod records — everything the @log_request decorator has written.
-    prod_records = db.get_usage_records(use_dev_db=False)
-    # Dev/analysis mirror — used for running heavier queries without hitting prod.
-    _ = db.get_usage_records(use_dev_db=True)  # TODO: wire dev records into reporting output if needed.
+    return _build_location_stats(db.get_usage_records(use_dev_db=False))
 
-    locations = _build_location_stats(prod_records)
 
-    import json
-    with open("info.json", "w") as f:
-        json.dump(locations, f, indent=4)
+def write_info(path="info.json") -> Path:
+    """Write fresh stats to `path`, replacing it by rename so that a reader
+    never sees a half-written file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w") as f:
+        json.dump(build_info(), f, indent=4)
+    os.replace(tmp, path)
+    return path
+
+
+def main() -> None:
+    write_info("info.json")
 
 
 def _build_location_stats(records: list[dict]) -> defaultdict:
@@ -52,7 +55,7 @@ def _build_location_stats(records: list[dict]) -> defaultdict:
     """
     locations: defaultdict = defaultdict(lambda: defaultdict(int))
 
-    for doc in tqdm(records, total=len(records)):
+    for doc in tqdm(records, total=len(records), disable=not sys.stderr.isatty()):
         # Skip ProVe's own requests (health check on the WMCloud relay, worker
         # summary refreshes) so they don't inflate usage stats.
         if (doc.get('headers') or {}).get('User-Agent', '').startswith(INTERNAL_UAS):

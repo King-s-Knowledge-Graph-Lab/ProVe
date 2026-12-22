@@ -23,6 +23,9 @@ COPY prove-shared/ /app/prove-shared/
 # Dependencies first, code second: a code-only change then reuses the
 # (multi-GB) dependency layer instead of reinstalling everything.
 COPY prove-api/pyproject.toml prove-api/uv.lock /app/prove-api/
+# prove-dashboard (also a path source): only its pyproject.toml here, its code
+# after the dependency layer, so dashboard changes keep that layer cached.
+COPY prove-dashboard/pyproject.toml /app/prove-dashboard/pyproject.toml
 
 WORKDIR /app/prove-api
 
@@ -31,8 +34,9 @@ WORKDIR /app/prove-api
 # Cache mount keeps uv's download cache out of the image layer; without it
 # every wheel is stored twice (cache + .venv), doubling the image size.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
+    uv sync --frozen --no-dev --no-install-project --no-install-package prove-dashboard
 
+COPY prove-dashboard/src/ /app/prove-dashboard/src/
 COPY prove-api/ /app/prove-api/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
