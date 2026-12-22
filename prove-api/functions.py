@@ -339,30 +339,10 @@ def CheckItemStatus(target_id):
         return {'qid': target_id, 'status': 'Error checking status'}
 
 
-def _summary_is_stale(cached: dict, target_id: str) -> bool:
-    """True if a newer completed check exists than the one `cached` describes.
-
-    The cached summary's lastUpdate is the requested_timestamp of the task it
-    was computed from. When an item is re-checked, the summary must be rebuilt
-    or the gadget keeps showing the old score.
-    """
-    status = database_handler.get_latest_status_by_qid(target_id)
-    if not status or status.get('status') != 'completed':
-        return False
-    latest = pd.to_datetime(status.get('requested_timestamp'), utc=True, errors='coerce')
-    cached_at = pd.to_datetime(cached.get('lastUpdate'), utc=True, errors='coerce')
-    if pd.isna(latest):
-        return False
-    return pd.isna(cached_at) or latest > cached_at + pd.Timedelta(seconds=1)
-
-
 def get_summary(target_id: str, update: bool = False) -> dict[str, any]:
     # Cached summary lookup — None means "no summary computed yet".
     result = database_handler.get_summary_by_id(target_id)
     summary = deepcopy(result)
-
-    if result is not None and not update and _summary_is_stale(result, target_id):
-        update = True
 
     if result is None or update:
         information = get_item(target_id)

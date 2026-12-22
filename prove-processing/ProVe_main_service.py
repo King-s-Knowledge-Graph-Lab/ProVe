@@ -235,14 +235,13 @@ class ProVeService:
                 self.database_handler.save_status(status_dict)
                 logger.info("Updated new status_dict into status")
                 try:
-                    # Ask prove-api to rebuild the cached summary: its summary
-                    # endpoint recomputes when a newer completed check exists.
+                    # Ask prove-api to rebuild the cached summary (update=true).
                     # (This used to import prove-api's functions.py directly,
                     # which fails now that the services run in separate images.)
                     api_base = ENDPOINT.split('/api/')[0]
                     response = requests.get(
                         f"{api_base}/api/items/summary",
-                        params={"qid": qid},
+                        params={"qid": qid, "update": "true"},
                         headers={"User-Agent": "ProVe-processing"},
                         timeout=120,
                     )
