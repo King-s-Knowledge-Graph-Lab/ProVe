@@ -75,10 +75,18 @@ def _build_backend(kind: str, settings: Dict[str, Any]) -> DataStore:
         # pymongo on the path (useful for future slimmed-down deployments).
         from .mongo import MongoDBHandler
 
+        # config.yaml's connection_string is host.docker.internal — correct
+        # for the dockerized production deployment, but that hostname only
+        # resolves from inside a container. MONGO_CONNECTION_STRING lets a
+        # process running directly on the host (local dev, cron scripts)
+        # override it to mongodb://localhost:27017/ without touching the
+        # shared config file.
+        connection_string = os.environ.get("MONGO_CONNECTION_STRING") or settings.get(
+            "connection_string", "mongodb://localhost:27017/"
+        )
+
         return MongoDBHandler(
-            connection_string=settings.get(
-                "connection_string", "mongodb://localhost:27017/"
-            ),
+            connection_string=connection_string,
             max_retries=settings.get("max_retries", 3),
         )
     if kind == "postgres":
