@@ -1,6 +1,9 @@
 # @repo: api
 # @description: Plotly/Dash visualization dashboard for API usage statistics (geographic distribution, monthly usage, KPIs)
 import json
+import os
+from pathlib import Path
+
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -496,33 +499,48 @@ def build_content_tab(data):
 # MAIN DASHBOARD
 # ============================================================================
 
-def create_dashboard():
-    """Initialize Dash app with Bootstrap theme and build layout"""
-    # Load and process data
-    print("Loading data from info.json...")
-    data = load_info_json()
+INFO_PATH = Path(__file__).with_name('info.json')
 
-    print("Processing data...")
+# Last good copy of each info.json, keyed by path: {path: (mtime, data)}.
+# The file is reread only when it changes, and a half-written file (the
+# hourly job is copying it) falls back to the previous copy.
+_info_cache = {}
+
+
+def load_info_cached(file_path):
+    """Return info.json's data, rereading the file only after it changes."""
+    file_path = str(file_path)
+    cached = _info_cache.get(file_path)
+    try:
+        mtime = os.path.getmtime(file_path)
+        if cached and cached[0] == mtime:
+            return cached[1]
+        data = load_info_json(file_path)
+        _info_cache[file_path] = (mtime, data)
+        return data
+    except (OSError, ValueError) as e:
+        if cached:
+            return cached[1]
+        print(f"Dashboard data unavailable ({file_path}): {e}")
+        return None
+
+
+def build_layout(data, updated=None):
+    """Build the page from info.json's data."""
+    if data is None:
+        return dbc.Container([
+            html.H1('ProVe Analytics Dashboard', className='text-center mb-1'),
+            html.P('Usage statistics are not available yet. Please try again later.',
+                   className='text-center text-muted mt-4'),
+        ], fluid=True, className='p-4')
+
     df_requests = process_request_metrics(data)
     df_geo = process_geographic_data(data)
     df_monthly = process_monthly_usage(data)
     kpis = calculate_kpi_metrics(data)
+    updated = updated or datetime.now()
 
-    print(f"Data loaded successfully:")
-    print(f"  - Total Requests: {kpis['total_requests']:,}")
-    print(f"  - Unique Users: {kpis['unique_users']:,}")
-    print(f"  - Countries: {kpis['countries_count']}")
-    print(f"  - Avg Execution Time: {kpis['avg_execution_time']:.2f}s")
-
-    # Initialize Dash app
-    app = dash.Dash(
-        __name__,
-        external_stylesheets=[dbc.themes.BOOTSTRAP],
-        title='ProVe Analytics Dashboard'
-    )
-
-    # Build layout
-    app.layout = dbc.Container([
+    return dbc.Container([
         # Header
         dbc.Row([
             dbc.Col([
@@ -548,13 +566,39 @@ def create_dashboard():
         dbc.Row([
             dbc.Col([
                 html.Hr(),
-                html.P(f'Generated: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}',
+                html.P(f'Data updated: {updated.strftime("%Y-%m-%d %H:%M:%S")}',
                       className='text-center text-muted small')
             ])
         ], className='mt-4')
 
     ], fluid=True, className='p-4')
 
+
+def create_dashboard(server=True, url_base_pathname='/', info_path=INFO_PATH):
+    """Create the Dash app.
+
+    By default it runs standalone (local runs, Plotly Cloud). Pass a Flask
+    app as `server` to serve the dashboard from it at `url_base_pathname`;
+    prove-api does this to serve it at /api/dashboard/.
+
+    The page is built on each visit from the latest info.json, so the
+    hourly job that regenerates the file is enough to keep it current.
+    """
+    app = dash.Dash(
+        __name__,
+        server=server,
+        url_base_pathname=url_base_pathname,
+        external_stylesheets=[dbc.themes.BOOTSTRAP],
+        title='ProVe Analytics Dashboard'
+    )
+
+    def serve_layout():
+        data = load_info_cached(info_path)
+        cached = _info_cache.get(str(info_path))
+        updated = datetime.fromtimestamp(cached[0]) if cached else None
+        return build_layout(data, updated)
+
+    app.layout = serve_layout
     return app
 
 

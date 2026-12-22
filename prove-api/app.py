@@ -9,9 +9,11 @@ import json
 
 try:
     from custom_decorators import log_request, api_required
+    from dashboard_mount import mount_dashboard
     from queue_manager import QueueManager
 except ImportError:
     from api.custom_decorators import log_request, api_required
+    from api.dashboard_mount import mount_dashboard
     from api.queue_manager import QueueManager
 
 from prove_shared.auth import AsyncAuth
@@ -39,6 +41,9 @@ template = {
 }
 Swagger(app, template=template)
 PATH = Path(__file__).parent.absolute()
+
+# Usage dashboard at /api/dashboard/
+mount_dashboard(app)
 
 
 queue_managers = {

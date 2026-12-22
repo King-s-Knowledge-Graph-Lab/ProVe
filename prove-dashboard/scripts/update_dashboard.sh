@@ -52,7 +52,10 @@ log "Generating info.json from MongoDB usage records..."
 (cd "$API_DIR" && "$API_DIR/.venv/bin/python" info.py)
 
 log "Copying info.json into dashboard..."
-cp "$API_DIR/info.json" "$DASHBOARD_DIR/info.json"
+# Copy, then rename: the API serves this file at /api/dashboard/, and a
+# rename means a page load never reads a half-written copy.
+cp "$API_DIR/info.json" "$DASHBOARD_DIR/info.json.tmp"
+mv -f "$DASHBOARD_DIR/info.json.tmp" "$DASHBOARD_DIR/info.json"
 
 log "Publishing dashboard to Plotly Cloud..."
 (cd "$DASHBOARD_DIR" && "$DASHBOARD_DIR/.venv/bin/plotly" app publish)

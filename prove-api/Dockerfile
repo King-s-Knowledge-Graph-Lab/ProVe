@@ -34,6 +34,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
 COPY prove-api/ /app/prove-api/
+# The usage dashboard served at /api/dashboard/ (see dashboard_mount.py). Its
+# data, info.json, is mounted at run time; the hourly job regenerates it.
+COPY prove-dashboard/dashboard.py /app/prove-dashboard/dashboard.py
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
