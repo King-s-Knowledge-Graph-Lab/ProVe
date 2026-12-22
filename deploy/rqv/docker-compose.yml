@@ -28,7 +28,7 @@ services:
     command: ["gunicorn", "--bind", "127.0.0.1:8000", "--workers", "1", "--threads", "8",
               "--timeout", "300", "--access-logfile", "-", "app:app"]
     volumes:
-      - ${PROVE_KEYS_DIR:-/home/ubuntu/RQV/keys}:/keys:ro
+      - ${PROVE_KEYS_DIR:-/home/ubuntu/prove-keys}:/keys:ro
       # Legacy SQLite results DB (config.yaml: result_db_for_API); read-only.
       - ${PROVE_RESULT_DB:-/home/ubuntu/mntdisk/reference_checked.db}:/data/reference_checked.db:ro
       - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/logs/api:/app/prove-api/logs
@@ -57,7 +57,7 @@ services:
     volumes:
       # Model weights; their paths are hardcoded to /home/ubuntu/RQV/base.
       # Writable: the verbalisation module writes hparams.pkl there at startup.
-      - ${PROVE_MODELS_DIR:-/home/ubuntu/RQV/base}:/home/ubuntu/RQV/base
+      - ${PROVE_MODELS_DIR:-/home/ubuntu/prove-models}:/home/ubuntu/RQV/base
       - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/nltk_data:/home/ubuntu/nltk_data
       - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/hf-cache:/root/.cache/huggingface
       - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/logs/processing:/app/prove-processing/logs
