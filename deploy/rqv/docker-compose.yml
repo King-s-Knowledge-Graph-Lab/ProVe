@@ -29,6 +29,8 @@ services:
               "--timeout", "300", "--access-logfile", "-", "app:app"]
     volumes:
       - ${PROVE_KEYS_DIR:-/home/ubuntu/RQV/keys}:/keys:ro
+      # Legacy SQLite results DB (config.yaml: result_db_for_API); read-only.
+      - ${PROVE_RESULT_DB:-/home/ubuntu/mntdisk/reference_checked.db}:/data/reference_checked.db:ro
       - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/logs/api:/app/prove-api/logs
 
   processing:
