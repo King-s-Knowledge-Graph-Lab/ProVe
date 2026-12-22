@@ -10,7 +10,9 @@ requires-python = ">=3.10"
 
 dependencies = [
     "prove-shared",
-    "torch",
+    # Pinned to the CUDA 12.4 build: the production GPU host (RQV, NVIDIA driver
+    # 535 / CUDA 12.2) cannot run the CUDA 13 wheels that newer torch ships with.
+    "torch==2.5.1",
     "transformers==4.46.3",
     "pytorch_lightning==2.4.0",
     "qwikidata",
@@ -29,3 +31,9 @@ packages = []
 
 [tool.uv.sources]
 prove-shared = { path = "../prove-shared" }
+torch = { index = "pytorch-cu124" }
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
