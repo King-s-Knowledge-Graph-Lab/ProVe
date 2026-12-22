@@ -86,3 +86,38 @@ def fetch_labels(entity_ids, timeout: int = 30) -> Dict[str, str]:
         except Exception as e:
             log.error(f"Error fetching labels for {len(batch)} ids: {e}")
     return labels
+
+
+def literal_label(datavalue) -> Optional[str]:
+    """Readable text for a claim value that is not a link to another item.
+
+    `datavalue` is the stored repr of a Wikidata datavalue dict (or the dict).
+    Returns None for item links (wikibase-entityid), which get their label
+    from fetch_labels(), and for anything it cannot read.
+    """
+    import ast
+
+    try:
+        dv = ast.literal_eval(datavalue) if isinstance(datavalue, str) else datavalue
+        kind, value = dv.get("type"), dv.get("value")
+    except Exception:
+        return None
+    if kind == "string":
+        return str(value)
+    if kind == "monolingualtext":
+        return value.get("text")
+    if kind == "quantity":
+        return str(value.get("amount", "")).lstrip("+") or None
+    if kind == "time":
+        t = str(value.get("time", ""))
+        sign = "-" if t.startswith("-") else ""
+        date = t.lstrip("+-").split("T")[0]            # YYYY-MM-DD
+        precision = value.get("precision", 11)
+        if precision >= 11:
+            return sign + date
+        if precision == 10:
+            return sign + date[:7]
+        return sign + date[:4].lstrip("0") if precision == 9 else sign + date[:4]
+    if kind == "globecoordinate":
+        return f"{value.get('latitude')}, {value.get('longitude')}"
+    return None

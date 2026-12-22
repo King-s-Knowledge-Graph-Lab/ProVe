@@ -9,7 +9,7 @@ from typing import Dict, List, Tuple, Optional
 from utils.verbalisation_module import VerbModule
 from utils.sentence_retrieval_module import SentenceRetrievalModule
 import numpy as np
-from utils.wikimedia import WIKIMEDIA_HEADERS, fetch_labels
+from utils.wikimedia import WIKIMEDIA_HEADERS, fetch_labels, literal_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -94,6 +94,10 @@ class EvidenceSelector:
         # Add labels as new columns
         relevant_claims['property_label'] = relevant_claims['property_id'].map(all_labels)
         relevant_claims['object_label'] = relevant_claims['object_id'].map(all_labels)
+        # Dates, text, titles, numbers, coordinates: use the value itself.
+        literal = relevant_claims['datavalue'].apply(literal_label)
+        relevant_claims['object_label'] = relevant_claims['object_label'].where(
+            relevant_claims['object_label'].notna(), literal)
         
         return relevant_claims
 

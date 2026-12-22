@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 import pandas as pd
-from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label, fetch_labels
+from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label, fetch_labels, literal_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -200,10 +200,11 @@ class HTMLFetcher:
         # Add labels to the DataFrame
         result_df['property_label'] = result_df['property_id'].map(property_labels)
         
-        # For time values, use the time string as label
-        # For entity IDs, use the fetched labels
-        result_df.loc[time_mask, 'object_label'] = result_df.loc[time_mask, 'object_id']
-        result_df.loc[~time_mask, 'object_label'] = result_df.loc[~time_mask, 'object_id'].map(entity_object_labels)
+        # Item links get their fetched label; every other value (dates, text,
+        # titles, numbers, coordinates) is written out as readable text.
+        result_df['object_label'] = result_df['object_id'].map(entity_object_labels)
+        literal = result_df['datavalue'].apply(literal_label)
+        result_df['object_label'] = result_df['object_label'].where(result_df['object_label'].notna(), literal)
         
         # Drop datavalue column as it's no longer needed
         result_df = result_df.drop('datavalue', axis=1)
