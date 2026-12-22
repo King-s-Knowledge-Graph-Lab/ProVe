@@ -9,6 +9,7 @@ from typing import Dict, List, Tuple, Optional
 from utils.verbalisation_module import VerbModule
 from utils.sentence_retrieval_module import SentenceRetrievalModule
 import numpy as np
+from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -53,9 +54,7 @@ class EvidenceSelector:
     def __init__(self, sentence_retrieval=None, verb_module=None):
         self.logger = logger
         self.endpoint_url = "https://query.wikidata.org/sparql"
-        self.headers = {
-            'User-Agent': 'Mozilla/5.0 (compatible; MyBot/1.0; mailto:your@email.com)'
-        }
+        self.headers = WIKIMEDIA_HEADERS
         # Use provided models or create new ones
         self.verb_module = verb_module or VerbModule()
         self.sentence_retrieval = sentence_retrieval or SentenceRetrievalModule(max_len=512)
@@ -73,7 +72,7 @@ class EvidenceSelector:
         SELECT ?id ?label WHERE {{
           VALUES ?id {{ {property_values} {entity_values} }}
           ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en")
+          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
         }}
         """
         
@@ -85,11 +84,9 @@ class EvidenceSelector:
             results = r.json()
             
             # Create dictionaries for property and entity labels
-            labels = {}
+            labels, langs = {}, {}
             for result in results['results']['bindings']:
-                entity_id = result['id']['value'].split('/')[-1]
-                label = result['label']['value']
-                labels[entity_id] = label
+                add_sparql_label(labels, langs, result)
                 
             return labels
             

@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 import pandas as pd
+from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -236,9 +237,7 @@ class HTMLFetcher:
     def _execute_sparql_query(self, query: str) -> Dict[str, str]:
         """Execute SPARQL query and return results as a dictionary"""
         endpoint_url = "https://query.wikidata.org/sparql"
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (compatible; MyBot/1.0; mailto:your@email.com)'
-        }
+        headers = WIKIMEDIA_HEADERS
         
         try:
             r = requests.get(endpoint_url, 
@@ -247,11 +246,9 @@ class HTMLFetcher:
             r.raise_for_status()
             results = r.json()
             
-            labels = {}
+            labels, langs = {}, {}
             for result in results['results']['bindings']:
-                label = result['label']['value']
-                entity_id = result['id']['value'].split('/')[-1]
-                labels[entity_id] = label
+                add_sparql_label(labels, langs, result)
             
             return labels
             

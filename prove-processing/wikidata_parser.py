@@ -17,6 +17,8 @@ from qwikidata.linked_data_interface import (
     InvalidEntityId
 )
 
+from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label, pick_label
+
 logger = logging.getLogger("prove_processing")
 
 
@@ -161,9 +163,8 @@ class EntityProcessor:
                     value = mainsnak['snaktype']
 
                 entity_label = (
-                    entity.get('labels', {})
-                    .get('en', {})
-                    .get('value', f"No label ({entity['id']})")
+                    pick_label(entity.get('labels', {}))
+                    or f"No label ({entity['id']})"
                 )
 
                 claims_data.append((
@@ -260,7 +261,7 @@ class URLProcessor:
     def __init__(self):
         self.sparql_endpoint = "https://query.wikidata.org/sparql"
         self.headers = {
-            'User-Agent': 'Mozilla/5.0 (compatible; MyApp/1.0; mailto:your@email.com)'
+            'User-Agent': WIKIMEDIA_HEADERS['User-Agent']
         }
 
     def get_formatter_url(self, property_id: str) -> str:
@@ -447,11 +448,9 @@ class URLProcessor:
             results = r.json()
 
             # Create dictionary for labels
-            labels = {}
+            labels, langs = {}, {}
             for result in results['results']['bindings']:
-                label = result['label']['value']
-                entity_id = result['id']['value'].split('/')[-1]
-                labels[entity_id] = label
+                add_sparql_label(labels, langs, result)
 
             return labels
 
