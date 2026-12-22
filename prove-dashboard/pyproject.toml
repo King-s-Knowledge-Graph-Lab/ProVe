@@ -3,23 +3,21 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "prove-api"
+name = "prove-dashboard"
 version = "1.0.0"
-description = "ProVe User Service — Flask API, dashboard, and queue management"
+description = "ProVe usage dashboard (Dash), served by prove-api at /api/dashboard/"
 requires-python = ">=3.10"
 
 dependencies = [
-    "flask",
-    "flask-cors",
-    "flasgger",
-    "flask-sqlalchemy",
-    "dash[cloud]",
+    "dash",
     "dash-bootstrap-components",
     "plotly",
-    "schedule",
     "pandas",
-    "gunicorn>=26.0.0",
 ]
 
 [tool.setuptools]
-packages = []
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["prove_dashboard*"]

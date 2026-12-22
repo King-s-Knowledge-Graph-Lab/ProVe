@@ -1,4 +1,4 @@
-# @repo: api
+# @repo: dashboard
 # @description: Plotly/Dash visualization dashboard for API usage statistics (geographic distribution, monthly usage, KPIs)
 import json
 import os
@@ -499,7 +499,8 @@ def build_content_tab(data):
 # MAIN DASHBOARD
 # ============================================================================
 
-INFO_PATH = Path(__file__).with_name('info.json')
+# Standalone runs read ./info.json; prove-api passes its own path.
+INFO_PATH = Path('info.json')
 
 # Last good copy of each info.json, keyed by path: {path: (mtime, data)}.
 # The file is reread only when it changes, and a half-written file (the
@@ -577,12 +578,12 @@ def build_layout(data, updated=None):
 def create_dashboard(server=True, url_base_pathname='/', info_path=INFO_PATH):
     """Create the Dash app.
 
-    By default it runs standalone (local runs, Plotly Cloud). Pass a Flask
-    app as `server` to serve the dashboard from it at `url_base_pathname`;
-    prove-api does this to serve it at /api/dashboard/.
+    By default it gets its own Flask server (`python -m prove_dashboard`).
+    Pass a Flask app as `server` to serve the dashboard from it at
+    `url_base_pathname`; prove-api does this to serve it at /api/dashboard/.
 
-    The page is built on each visit from the latest info.json, so the
-    hourly job that regenerates the file is enough to keep it current.
+    The page is built on each visit from the latest info.json, so
+    regenerating the file (prove-api does so hourly) keeps it current.
     """
     app = dash.Dash(
         __name__,
@@ -600,19 +601,3 @@ def create_dashboard(server=True, url_base_pathname='/', info_path=INFO_PATH):
 
     app.layout = serve_layout
     return app
-
-
-app = create_dashboard()
-server = app.server
-
-
-# ============================================================================
-# MAIN EXECUTION
-# ============================================================================
-
-if __name__ == '__main__':
-    print("\n" + "="*60)
-    print("Dashboard is running!")
-    print("Open your browser and navigate to: http://127.0.0.1:8050")
-    print("="*60 + "\n")
-    app.run(debug=True, host='127.0.0.1', port=8050)
