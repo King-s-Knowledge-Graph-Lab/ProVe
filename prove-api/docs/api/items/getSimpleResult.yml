@@ -61,18 +61,18 @@ responses:
           triple: "Douglas Adams place of death Santa Barbara"
           url: "http://www.waymarking.com/waymarks/WMH912_Douglas_Adams_Highgate_East_Cemetery_London_UK"
   400:
-    description: Bad Request - Missing or invalid 'qid' parameter.
+    description: Bad Request - the 'qid' query parameter is missing.
     schema:
       type: object
       properties:
         error:
           type: string
-          example: "Missing 'qid' parameter"
+          example: "Missing 'id' parameter"
   500:
-    description: Internal Server Error
+    description: Internal Server Error - 'error' holds the message of the exception that was raised.
     schema:
       type: object
       properties:
         error:
           type: string
-          example: "An error occurred while retrieving the item."
+          example: "<exception message>"
