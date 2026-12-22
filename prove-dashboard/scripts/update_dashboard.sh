@@ -55,6 +55,6 @@ log "Copying info.json into dashboard..."
 cp "$API_DIR/info.json" "$DASHBOARD_DIR/info.json"
 
 log "Publishing dashboard to Plotly Cloud..."
-(cd "$DASHBOARD_DIR" && "$DASHBOARD_DIR/.venv/bin/plotly" app publish --poll-timeout 300)
+(cd "$DASHBOARD_DIR" && "$DASHBOARD_DIR/.venv/bin/plotly" app publish)
 
 log "Done."
