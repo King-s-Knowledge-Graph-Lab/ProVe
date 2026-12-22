@@ -6,8 +6,9 @@ import numpy as np
 
 from prove_shared.database import get_database
 
-# User-Agent sent by the API health-check script; excluded from the stats.
-HEALTHCHECK_UA = "ProVe-HealthCheck"
+# User-Agents of ProVe's own requests (the API health-check cron job and the
+# processing worker refreshing summaries); excluded from the stats.
+INTERNAL_UAS = ("ProVe-HealthCheck", "ProVe-processing")
 
 
 # ---------------------------------------------------------------------------
@@ -52,9 +53,9 @@ def _build_location_stats(records: list[dict]) -> defaultdict:
     locations: defaultdict = defaultdict(lambda: defaultdict(int))
 
     for doc in tqdm(records, total=len(records)):
-        # Skip the synthetic requests made by the prove-healthcheck cron job on
-        # server.prove.eqiad1.wikimedia.cloud so they don't inflate usage stats.
-        if (doc.get('headers') or {}).get('User-Agent', '').startswith(HEALTHCHECK_UA):
+        # Skip ProVe's own requests (health check on the WMCloud relay, worker
+        # summary refreshes) so they don't inflate usage stats.
+        if (doc.get('headers') or {}).get('User-Agent', '').startswith(INTERNAL_UAS):
             continue
         try:
             # --- Request-type counters + execution-time stats ----------------

@@ -20,7 +20,9 @@ WORKDIR /app
 # Copy both packages, preserving their relative layout so the "../prove-shared"
 # path source resolves the same way it does outside Docker.
 COPY prove-shared/ /app/prove-shared/
-COPY prove-api/ /app/prove-api/
+# Dependencies first, code second: a code-only change then reuses the
+# (multi-GB) dependency layer instead of reinstalling everything.
+COPY prove-api/pyproject.toml prove-api/uv.lock /app/prove-api/
 
 WORKDIR /app/prove-api
 
@@ -28,6 +30,10 @@ WORKDIR /app/prove-api
 # re-resolving if pyproject.toml and the lock have drifted apart.
 # Cache mount keeps uv's download cache out of the image layer; without it
 # every wheel is stored twice (cache + .venv), doubling the image size.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+
+COPY prove-api/ /app/prove-api/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 

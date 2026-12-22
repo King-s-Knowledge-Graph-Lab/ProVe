@@ -235,13 +235,20 @@ class ProVeService:
                 self.database_handler.save_status(status_dict)
                 logger.info("Updated new status_dict into status")
                 try:
-                    # TODO: This imports from prove-api (user service side).
-                    # Once the split is complete, this should call prove-api via HTTP API
-                    # instead of direct Python imports.
-                    from functions import get_summary
-                    get_summary(qid, update=True)
-                except Exception:
-                    logger.error(f"Could not update summary for {qid}.")
+                    # Ask prove-api to rebuild the cached summary: its summary
+                    # endpoint recomputes when a newer completed check exists.
+                    # (This used to import prove-api's functions.py directly,
+                    # which fails now that the services run in separate images.)
+                    api_base = ENDPOINT.split('/api/')[0]
+                    response = requests.get(
+                        f"{api_base}/api/items/summary",
+                        params={"qid": qid},
+                        headers={"User-Agent": "ProVe-processing"},
+                        timeout=120,
+                    )
+                    response.raise_for_status()
+                except Exception as e:
+                    logger.error(f"Could not update summary for {qid}: {e}")
                     logger.error("Process will continue to keep application consistent")
 
             except Exception as e:
