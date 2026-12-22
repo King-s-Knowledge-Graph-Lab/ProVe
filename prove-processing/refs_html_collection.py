@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 import pandas as pd
-from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label
+from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label, fetch_labels
 
 logger = logging.getLogger("prove_processing")
 
@@ -211,28 +211,12 @@ class HTMLFetcher:
         return result_df
 
     def get_property_labels(self, property_ids: List[str]) -> Dict[str, str]:
-        """Fetch labels for Wikidata properties"""
-        endpoint_url = "https://query.wikidata.org/sparql"
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          VALUES ?id {{ wd:{' wd:'.join(property_ids)} }}
-          ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
-        }}
-        """
-        return self._execute_sparql_query(query)
+        """Fetch labels for Wikidata properties (Wikidata API, en then mul)."""
+        return fetch_labels(property_ids)
 
     def get_entity_labels(self, entity_ids: List[str]) -> Dict[str, str]:
-        """Fetch labels for Wikidata entities"""
-        endpoint_url = "https://query.wikidata.org/sparql"
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          VALUES ?id {{ wd:{' wd:'.join(entity_ids)} }}
-          ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
-        }}
-        """
-        return self._execute_sparql_query(query)
+        """Fetch labels for Wikidata entities (Wikidata API, en then mul)."""
+        return fetch_labels(entity_ids)
 
     def _execute_sparql_query(self, query: str) -> Dict[str, str]:
         """Execute SPARQL query and return results as a dictionary"""

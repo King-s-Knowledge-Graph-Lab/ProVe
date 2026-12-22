@@ -9,7 +9,7 @@ from typing import Dict, List, Tuple, Optional
 from utils.verbalisation_module import VerbModule
 from utils.sentence_retrieval_module import SentenceRetrievalModule
 import numpy as np
-from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label
+from utils.wikimedia import WIKIMEDIA_HEADERS, fetch_labels
 
 logger = logging.getLogger("prove_processing")
 
@@ -62,37 +62,12 @@ class EvidenceSelector:
 
     def get_labels_from_sparql(self, property_ids: List[str], entity_ids: List[str]) -> Tuple[Dict[str, str], Dict[str, str]]:
         """
-        Get labels for properties and entities using SPARQL
+        Get labels for properties and entities (Wikidata API, en then mul).
+
+        Not SPARQL any more: since the WDQS graph split, scholarly articles are
+        missing from query.wikidata.org, so their labels came back empty.
         """
-        # Prepare property and entity IDs for SPARQL query
-        property_values = ' '.join([f'wd:{pid}' for pid in property_ids])
-        entity_values = ' '.join([f'wd:{eid}' for eid in entity_ids])
-        
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          VALUES ?id {{ {property_values} {entity_values} }}
-          ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
-        }}
-        """
-        
-        try:
-            r = requests.get(self.endpoint_url, 
-                           params={'format': 'json', 'query': query},
-                           headers=self.headers)
-            r.raise_for_status()
-            results = r.json()
-            
-            # Create dictionaries for property and entity labels
-            labels, langs = {}, {}
-            for result in results['results']['bindings']:
-                add_sparql_label(labels, langs, result)
-                
-            return labels
-            
-        except Exception as e:
-            self.logger.error(f"Error fetching labels: {e}")
-            return {}
+        return fetch_labels(list(property_ids) + list(entity_ids))
 
     def extract_object_id(self, datavalue: str) -> Optional[str]:
         """Extract object ID from datavalue string"""

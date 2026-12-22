@@ -17,7 +17,7 @@ from qwikidata.linked_data_interface import (
     InvalidEntityId
 )
 
-from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label, pick_label
+from utils.wikimedia import WIKIMEDIA_HEADERS, fetch_labels, pick_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -424,40 +424,9 @@ class URLProcessor:
 
     def get_labels_from_sparql(self, entity_ids: List[str]) -> Dict[str, str]:
         """
-        Get labels for entities using SPARQL
+        Get labels for entities (Wikidata API, en then mul).
         """
-        endpoint_url = "https://query.wikidata.org/sparql"
-
-        # Prepare the SPARQL query for a single entity
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          wd:{entity_ids[0]} rdfs:label ?label .
-          BIND(wd:{entity_ids[0]} AS ?id)
-          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
-        }}
-        """
-
-        try:
-            r = requests.get(
-                endpoint_url,
-                params={'format': 'json', 'query': query},
-                headers=self.headers,
-                timeout=20
-            )
-            r.raise_for_status()
-            results = r.json()
-
-            # Create dictionary for labels
-            labels, langs = {}, {}
-            for result in results['results']['bindings']:
-                add_sparql_label(labels, langs, result)
-
-            return labels
-
-        except Exception as e:
-            logger.error(f"Error fetching labels: {e}")
-            return {}
-
+        return fetch_labels(entity_ids)
 
 class WikidataParser:
     def __init__(self, config_path: str = 'config.yaml'):

@@ -38,3 +38,51 @@ def add_sparql_label(labels: Dict[str, str], langs: Dict[str, str], binding: dic
     if rank < current_rank:
         labels[entity_id] = binding["label"]["value"]
         langs[entity_id] = lang
+
+
+WBGETENTITIES_URL = "https://www.wikidata.org/w/api.php"
+WBGETENTITIES_BATCH = 50  # API maximum ids per request for normal clients
+
+
+def fetch_labels(entity_ids, timeout: int = 30) -> Dict[str, str]:
+    """Fetch labels for items/properties via the Wikidata API (wbgetentities).
+
+    Used instead of the Query Service: since the WDQS graph split, scholarly
+    articles (e.g. every "cites work" object) are no longer in the main
+    query.wikidata.org graph, so SPARQL returns no label for them.
+    Returns {id: label} with "en" preferred over "mul"; ids without either
+    label, and batches that fail, are left out (the error is logged).
+    """
+    import logging
+    import requests
+
+    log = logging.getLogger("prove_processing")
+    ids = sorted({str(i) for i in entity_ids if i and str(i)[:1] in ("Q", "P", "L")})
+    labels: Dict[str, str] = {}
+    for start in range(0, len(ids), WBGETENTITIES_BATCH):
+        batch = ids[start:start + WBGETENTITIES_BATCH]
+        try:
+            r = requests.get(
+                WBGETENTITIES_URL,
+                params={
+                    "action": "wbgetentities",
+                    "ids": "|".join(batch),
+                    "props": "labels",
+                    "languages": "|".join(LABEL_LANGUAGES),
+                    "format": "json",
+                    "formatversion": "2",
+                },
+                headers=WIKIMEDIA_HEADERS,
+                timeout=timeout,
+            )
+            r.raise_for_status()
+            data = r.json()
+            if "error" in data:
+                raise RuntimeError(data["error"].get("info", data["error"]))
+            for entity_id, entity in data.get("entities", {}).items():
+                label = pick_label(entity.get("labels", {}))
+                if label:
+                    labels[entity_id] = label
+        except Exception as e:
+            log.error(f"Error fetching labels for {len(batch)} ids: {e}")
+    return labels
