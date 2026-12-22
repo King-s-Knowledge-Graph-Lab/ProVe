@@ -26,7 +26,10 @@ WORKDIR /app/prove-api
 
 # --frozen: install exactly what's in the committed uv.lock, fail instead of
 # re-resolving if pyproject.toml and the lock have drifted apart.
-RUN uv sync --frozen --no-dev
+# Cache mount keeps uv's download cache out of the image layer; without it
+# every wheel is stored twice (cache + .venv), doubling the image size.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev
 
 ENV PATH="/app/prove-api/.venv/bin:${PATH}"
 

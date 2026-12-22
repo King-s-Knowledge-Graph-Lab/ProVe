@@ -23,7 +23,10 @@ COPY prove-processing/ /app/prove-processing/
 
 WORKDIR /app/prove-processing
 
-RUN uv sync --frozen --no-dev
+# Cache mount keeps uv's download cache out of the image layer; without it
+# every wheel is stored twice (cache + .venv), doubling the image size.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev
 
 ENV PATH="/app/prove-processing/.venv/bin:${PATH}"
 
