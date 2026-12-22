@@ -103,10 +103,13 @@ def comprehensive_results():
 @log_request
 def get_summary():
     target_id = request.args.get('qid', None)
+    # update=true rebuilds the cached summary; the processing worker sends it
+    # after finishing an item so re-checked items don't keep their old score.
+    update = request.args.get('update', '').lower() in ('1', 'true', 'yes')
 
     try:
         if target_id:
-            summary = functions.get_summary(target_id)
+            summary = functions.get_summary(target_id, update=update)
             return jsonify(summary), 200
         else:
             return jsonify({'error': 'Invalid request'}), 400

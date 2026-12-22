@@ -33,18 +33,18 @@ responses:
         status: "completed"
         task_id: "f01db2e5-49fb-40c0-98fc-f5a3d3c16576"
   400:
-    description: Bad Request - Missing or invalid 'qid' parameter.
+    description: Bad Request - the 'qid' query parameter is missing.
     schema:
       type: object
       properties:
         error:
           type: string
-          example: "Missing 'qid' parameter"
+          example: "Missing 'id' parameter"
   500:
-    description: Internal Server Error
+    description: Internal Server Error - 'error' holds the message of the exception that was raised.
     schema:
       type: object
       properties:
         error:
           type: string
-          example: "An error occurred while checking the item status."
+          example: "<exception message>"

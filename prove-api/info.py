@@ -6,6 +6,10 @@ import numpy as np
 
 from prove_shared.database import get_database
 
+# User-Agents of ProVe's own requests (the API health-check cron job and the
+# processing worker refreshing summaries); excluded from the stats.
+INTERNAL_UAS = ("ProVe-HealthCheck", "ProVe-processing")
+
 
 # ---------------------------------------------------------------------------
 # Script entry point
@@ -49,6 +53,10 @@ def _build_location_stats(records: list[dict]) -> defaultdict:
     locations: defaultdict = defaultdict(lambda: defaultdict(int))
 
     for doc in tqdm(records, total=len(records)):
+        # Skip ProVe's own requests (health check on the WMCloud relay, worker
+        # summary refreshes) so they don't inflate usage stats.
+        if (doc.get('headers') or {}).get('User-Agent', '').startswith(INTERNAL_UAS):
+            continue
         try:
             # --- Request-type counters + execution-time stats ----------------
             request_type = doc['url'].split("api")[-1].split("?")[0].split("/")[-1]
@@ -72,9 +80,12 @@ def _build_location_stats(records: list[dict]) -> defaultdict:
 
             # --- Referer / location / timestamp buckets ----------------------
             headers = doc["headers"]
-            headers['location'].pop('latitude', None)
-            headers['location'].pop('longitude', None)
-            headers['location'].pop('contry_code', None)
+            # Records whose IP geolocation failed have no 'location' key;
+            # still count them instead of dropping the whole record.
+            location = headers.get('location') or {}
+            location.pop('latitude', None)
+            location.pop('longitude', None)
+            location.pop('contry_code', None)
             try:
                 locations['Referer'][headers['Referer']] += 1
             except KeyError:
@@ -83,7 +94,7 @@ def _build_location_stats(records: list[dict]) -> defaultdict:
                 except KeyError:
                     locations['Referer'][headers['User-Agent']] += 1
 
-            for key, value in headers['location'].items():
+            for key, value in location.items():
                 locations[key][value] += 1
 
             locations['timestamp'][doc['timestamp'].split('T')[0]] += 1

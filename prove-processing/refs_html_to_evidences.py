@@ -9,6 +9,7 @@ from typing import Dict, List, Tuple, Optional
 from utils.verbalisation_module import VerbModule
 from utils.sentence_retrieval_module import SentenceRetrievalModule
 import numpy as np
+from utils.wikimedia import WIKIMEDIA_HEADERS, fetch_labels, literal_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -53,9 +54,7 @@ class EvidenceSelector:
     def __init__(self, sentence_retrieval=None, verb_module=None):
         self.logger = logger
         self.endpoint_url = "https://query.wikidata.org/sparql"
-        self.headers = {
-            'User-Agent': 'Mozilla/5.0 (compatible; MyBot/1.0; mailto:your@email.com)'
-        }
+        self.headers = WIKIMEDIA_HEADERS
         # Use provided models or create new ones
         self.verb_module = verb_module or VerbModule()
         self.sentence_retrieval = sentence_retrieval or SentenceRetrievalModule(max_len=512)
@@ -63,39 +62,12 @@ class EvidenceSelector:
 
     def get_labels_from_sparql(self, property_ids: List[str], entity_ids: List[str]) -> Tuple[Dict[str, str], Dict[str, str]]:
         """
-        Get labels for properties and entities using SPARQL
+        Get labels for properties and entities (Wikidata API, en then mul).
+
+        Not SPARQL any more: since the WDQS graph split, scholarly articles are
+        missing from query.wikidata.org, so their labels came back empty.
         """
-        # Prepare property and entity IDs for SPARQL query
-        property_values = ' '.join([f'wd:{pid}' for pid in property_ids])
-        entity_values = ' '.join([f'wd:{eid}' for eid in entity_ids])
-        
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          VALUES ?id {{ {property_values} {entity_values} }}
-          ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en")
-        }}
-        """
-        
-        try:
-            r = requests.get(self.endpoint_url, 
-                           params={'format': 'json', 'query': query},
-                           headers=self.headers)
-            r.raise_for_status()
-            results = r.json()
-            
-            # Create dictionaries for property and entity labels
-            labels = {}
-            for result in results['results']['bindings']:
-                entity_id = result['id']['value'].split('/')[-1]
-                label = result['label']['value']
-                labels[entity_id] = label
-                
-            return labels
-            
-        except Exception as e:
-            self.logger.error(f"Error fetching labels: {e}")
-            return {}
+        return fetch_labels(list(property_ids) + list(entity_ids))
 
     def extract_object_id(self, datavalue: str) -> Optional[str]:
         """Extract object ID from datavalue string"""
@@ -122,6 +94,10 @@ class EvidenceSelector:
         # Add labels as new columns
         relevant_claims['property_label'] = relevant_claims['property_id'].map(all_labels)
         relevant_claims['object_label'] = relevant_claims['object_id'].map(all_labels)
+        # Dates, text, titles, numbers, coordinates: use the value itself.
+        literal = relevant_claims['datavalue'].apply(literal_label)
+        relevant_claims['object_label'] = relevant_claims['object_label'].where(
+            relevant_claims['object_label'].notna(), literal)
         
         return relevant_claims
 

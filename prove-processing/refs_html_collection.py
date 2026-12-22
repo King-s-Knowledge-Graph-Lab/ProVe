@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 import pandas as pd
+from utils.wikimedia import WIKIMEDIA_HEADERS, add_sparql_label, fetch_labels, literal_label
 
 logger = logging.getLogger("prove_processing")
 
@@ -199,10 +200,11 @@ class HTMLFetcher:
         # Add labels to the DataFrame
         result_df['property_label'] = result_df['property_id'].map(property_labels)
         
-        # For time values, use the time string as label
-        # For entity IDs, use the fetched labels
-        result_df.loc[time_mask, 'object_label'] = result_df.loc[time_mask, 'object_id']
-        result_df.loc[~time_mask, 'object_label'] = result_df.loc[~time_mask, 'object_id'].map(entity_object_labels)
+        # Item links get their fetched label; every other value (dates, text,
+        # titles, numbers, coordinates) is written out as readable text.
+        result_df['object_label'] = result_df['object_id'].map(entity_object_labels)
+        literal = result_df['datavalue'].apply(literal_label)
+        result_df['object_label'] = result_df['object_label'].where(result_df['object_label'].notna(), literal)
         
         # Drop datavalue column as it's no longer needed
         result_df = result_df.drop('datavalue', axis=1)
@@ -210,35 +212,17 @@ class HTMLFetcher:
         return result_df
 
     def get_property_labels(self, property_ids: List[str]) -> Dict[str, str]:
-        """Fetch labels for Wikidata properties"""
-        endpoint_url = "https://query.wikidata.org/sparql"
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          VALUES ?id {{ wd:{' wd:'.join(property_ids)} }}
-          ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
-        }}
-        """
-        return self._execute_sparql_query(query)
+        """Fetch labels for Wikidata properties (Wikidata API, en then mul)."""
+        return fetch_labels(property_ids)
 
     def get_entity_labels(self, entity_ids: List[str]) -> Dict[str, str]:
-        """Fetch labels for Wikidata entities"""
-        endpoint_url = "https://query.wikidata.org/sparql"
-        query = f"""
-        SELECT ?id ?label WHERE {{
-          VALUES ?id {{ wd:{' wd:'.join(entity_ids)} }}
-          ?id rdfs:label ?label .
-          FILTER(LANG(?label) = "en" || LANG(?label) = "mul")
-        }}
-        """
-        return self._execute_sparql_query(query)
+        """Fetch labels for Wikidata entities (Wikidata API, en then mul)."""
+        return fetch_labels(entity_ids)
 
     def _execute_sparql_query(self, query: str) -> Dict[str, str]:
         """Execute SPARQL query and return results as a dictionary"""
         endpoint_url = "https://query.wikidata.org/sparql"
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (compatible; MyBot/1.0; mailto:your@email.com)'
-        }
+        headers = WIKIMEDIA_HEADERS
         
         try:
             r = requests.get(endpoint_url, 
@@ -247,11 +231,9 @@ class HTMLFetcher:
             r.raise_for_status()
             results = r.json()
             
-            labels = {}
+            labels, langs = {}, {}
             for result in results['results']['bindings']:
-                label = result['label']['value']
-                entity_id = result['id']['value'].split('/')[-1]
-                labels[entity_id] = label
+                add_sparql_label(labels, langs, result)
             
             return labels
             

@@ -1,0 +1,63 @@
+# ProVe production stack on the RQV GPU host (KCL OpenStack VM "rqv").
+#
+#   cd deploy/rqv && docker compose up -d --build
+#
+# - Host networking: both services reach MongoDB on the host at localhost
+#   (mongod binds 127.0.0.1 only) and the worker reaches the API on 127.0.0.1.
+# - Apache on the host terminates TLS for kclwqt.sites.er.kcl.ac.uk and
+#   reverse-proxies to the API on 127.0.0.1:8000 (see apache-kclwqt.conf).
+# - Secrets live in ./api.env and ./processing.env (gitignored; see *.env.example).
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: prove-api/Dockerfile
+    image: prove-api:rqv
+    network_mode: host
+    restart: unless-stopped
+    env_file: api.env
+    # config.yaml points prove_shared at mongodb://host.docker.internal:27017/.
+    # With host networking that name must resolve to the host's own loopback,
+    # where mongod listens.
+    extra_hosts:
+      - "host.docker.internal:127.0.0.1"
+    # One process with threads, like the old mod_wsgi daemon: QueueManager keeps
+    # a semaphore and request tracker in process memory, so several gunicorn
+    # worker processes would each see a different queue state.
+    command: ["gunicorn", "--bind", "127.0.0.1:8000", "--workers", "1", "--threads", "8",
+              "--timeout", "300", "--access-logfile", "-", "app:app"]
+    volumes:
+      - ${PROVE_KEYS_DIR:-/home/ubuntu/prove-keys}:/keys:ro
+      # Legacy SQLite results DB (config.yaml: result_db_for_API); read-only.
+      - ${PROVE_RESULT_DB:-/home/ubuntu/mntdisk/reference_checked.db}:/data/reference_checked.db:ro
+      - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/logs/api:/app/prove-api/logs
+
+  processing:
+    build:
+      context: ../..
+      dockerfile: prove-processing/Dockerfile.main_service
+    image: prove-processing-main:rqv
+    network_mode: host
+    restart: unless-stopped
+    env_file: processing.env
+    # config.yaml points prove_shared at mongodb://host.docker.internal:27017/.
+    # With host networking that name must resolve to the host's own loopback,
+    # where mongod listens.
+    extra_hosts:
+      - "host.docker.internal:127.0.0.1"
+    depends_on: [api]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      # Model weights; their paths are hardcoded to /home/ubuntu/RQV/base.
+      # Writable: the verbalisation module writes hparams.pkl there at startup.
+      - ${PROVE_MODELS_DIR:-/home/ubuntu/prove-models}:/home/ubuntu/RQV/base
+      - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/nltk_data:/home/ubuntu/nltk_data
+      - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/hf-cache:/root/.cache/huggingface
+      - ${PROVE_DATA_DIR:-/home/ubuntu/mntdisk/prove-data}/logs/processing:/app/prove-processing/logs
